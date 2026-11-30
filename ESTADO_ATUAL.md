@@ -1,6 +1,7 @@
 # Estado atual do Gestor Tech
 
 > Retrato do repositório em 16 de novembro de 2026, na branch `developer`, incluindo as alterações locais ainda não versionadas.
+> Este registro antecede a adequação final. Para executar e avaliar a versão atual, consulte [ENTREGA.md](ENTREGA.md) e os READMEs do [backend](backend/README.md) e do [frontend](frontend/README.md).
 
 ## Resumo executivo
 

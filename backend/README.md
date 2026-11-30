@@ -1,134 +1,92 @@
 # Backend — Gestor Tech
 
-API REST do MVP em Express, TypeScript, TypeORM e SQLite. A autenticação usa JWT e bcrypt; as permissões de gerente, membro e responsável são verificadas no servidor em todas as operações protegidas.
+API REST em Node.js, Express, TypeScript e TypeORM. Os dados ficam em SQLite via `better-sqlite3`. O backend assina JWTs, armazena hashes de senha com bcryptjs e valida entradas com Zod.
 
-## Requisitos e primeira execução
+Siga o [guia de execução](../ENTREGA.md) para instalar as dependências e inicializar o ambiente local. Execute os scripts a partir de `backend/`. `npm run dev` compila o TypeScript e inicia `dist/server.js`. Após um build, também é possível executar `npm start`. No PowerShell, use `npm.cmd`.
 
-- Node.js `^22.18.0` ou `>=24.12.0`;
-- npm.
+## Configuração
 
-No PowerShell:
-
-```powershell
-cd backend
-npm install
-Copy-Item .env.example .env
-npm run db:init
-npm run dev
-```
-
-No Bash:
-
-```bash
-cd backend
-npm install
-cp .env.example .env
-npm run db:init
-npm run dev
-```
-
-A API fica em `http://localhost:8080`. O endpoint `GET /health` informa se a conexão foi iniciada. `npm run dev` compila o TypeScript e inicia `dist/server.js`; reinicie o comando depois de alterar o backend.
-
-## Variáveis de ambiente
-
-| Variável | Padrão | Uso |
-|---|---|---|
-| `PORT` | `8080` | Porta HTTP da API. |
-| `DATABASE_PATH` | `./data/gestor-tech.sqlite` | Arquivo SQLite. |
-| `DATABASE_SYNCHRONIZE` | `true` fora de produção | Sincronização de tabelas pelo TypeORM. |
-| `JWT_SECRET` | chave local de desenvolvimento | Assinatura dos tokens. Deve ser trocada fora do ambiente local. |
+| Variável | Padrão ou regra | Uso |
+| --- | --- | --- |
+| `PORT` | `8080` | Porta da API. |
+| `DATABASE_PATH` | `./data/gestor-tech.sqlite` | Arquivo SQLite, relativo a `backend/` ao executar a partir desse diretório. A demonstração usa um arquivo separado. |
+| `DATABASE_SYNCHRONIZE` | `true` fora de produção | Use `true` para inicializar bancos locais novos ou atualizar bancos antigos sem `revoked_tokens`. |
+| `JWT_SECRET` | Fallback local de desenvolvimento. Obrigatório em produção | Gere 32 bytes aleatórios conforme o guia, inclusive para demonstração local. Mantenha o valor fora do Git. |
 | `JWT_EXPIRES_IN` | `8h` | Validade do JWT. |
-| `CORS_ORIGINS` | `http://localhost:5173` | Origens permitidas, separadas por vírgula. |
-| `ADMIN_NAME` | opcional | Nome do administrador inicial. |
-| `ADMIN_EMAIL` | opcional | E-mail do administrador inicial. |
-| `ADMIN_PASSWORD` | opcional | Senha do administrador inicial, mínimo de 8 caracteres. |
+| `CORS_ORIGINS` | `http://localhost:5173` | Lista de origens permitidas, separadas por vírgula. A origem deve coincidir com a URL usada no navegador. |
+| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Opcionais em conjunto | Criam o administrador no `db:init` ou no início da API. Use e-mail exclusivo e senha de pelo menos 8 caracteres e até 72 bytes. |
+| `NODE_ENV` | `development` | Controla os padrões de sincronização e logs. |
 
-O `.env.example` contém valores somente para desenvolvimento. Arquivos `.env` e `.sqlite` são ignorados pelo Git.
+O [exemplo de ambiente](.env.example) lista as variáveis. A criação inicial mantém a senha de um administrador existente e recusa promover uma conta comum cujo e-mail coincida. O cadastro público sempre cria `USER`.
 
 ## Contrato REST
 
-As requisições usam JSON, sem envelope `data`, e as rotas protegidas exigem `Authorization: Bearer <token>`. Datas de domínio usam `YYYY-MM-DD`. Erros têm a forma `{ "message": "..." }`; erros de validação também incluem `errors`.
+URLs abaixo são relativas à API, sem prefixo `/api`. Use JSON com `Content-Type: application/json` para enviar dados e `Authorization: Bearer <JWT>` nas rotas protegidas. Datas usam `YYYY-MM-DD`. Erros incluem `message`. Erros de validação incluem também `errors`.
 
-| Método | Endpoint | Regra principal |
-|---|---|---|
-| `POST` | `/auth/register` | Cria conta `USER` e devolve `{ token, user }`. |
-| `POST` | `/auth/login` | Autentica e devolve `{ token, user }`. |
-| `GET` | `/auth/me` | Retorna a conta da sessão. |
-| `POST` | `/auth/logout` | Logout stateless; responde `204`. |
-| `GET` | `/projects` | Lista somente projetos gerenciados ou integrados pelo usuário. |
-| `POST` | `/projects` | Cria projeto e define o usuário autenticado como gerente. |
-| `GET` | `/projects/:id` | Gerente ou membro consulta o projeto. |
-| `PUT` | `/projects/:id` | Somente o gerente edita. |
-| `GET` | `/projects/:id/members` | Gerente ou membro consulta a equipe. |
-| `POST` | `/projects/:id/members` | Gerente adiciona uma conta existente por e-mail. |
-| `DELETE` | `/projects/:id/members/:memberId` | Gerente remove a associação indicada. |
-| `GET` | `/projects/:id/activities` | Gerente ou membro lista todas as atividades do projeto. |
-| `POST` | `/projects/:id/activities` | Somente o gerente cria. |
-| `PUT` | `/projects/:id/activities/:activityId` | Somente o gerente edita. |
-| `DELETE` | `/projects/:id/activities/:activityId` | Somente o gerente exclui. |
-| `PATCH` | `/projects/:id/activities/:activityId/status` | Gerente ou responsável altera o status. |
-| `GET` | `/activities/mine` | Lista as atividades atribuídas à conta atual, com o projeto. |
+| Método | Rota | Acesso ou resultado |
+| --- | --- | --- |
+| GET | `/health` | Público. Informa o estado do SQLite. |
+| POST | `/auth/register` | Público. Recebe `nome`, `email` e `senha`. Retorna `{ token, user }`. |
+| POST | `/auth/login` | Público. Recebe `email` e `senha`. Retorna `{ token, user }`. |
+| GET | `/auth/me` | Conta da sessão atual. |
+| POST | `/auth/logout` | Revoga o JWT recebido e retorna `204`. |
+| GET | `/admin/users` | Somente admin. Lista `id`, `nome`, `email` e `role`. |
+| GET | `/projects` | Listagem paginada. Admin vê todos. Conta comum vê apenas os próprios projetos e aqueles dos quais participa. |
+| POST | `/projects` | Qualquer conta autenticada. O criador vira gerente. |
+| GET | `/projects/:id` | Admin, gerente ou membro do projeto. |
+| PUT | `/projects/:id` | Admin ou gerente. Atualiza `nome`, `descricao`, `dataInicio`, `dataFim` e `status`. |
+| DELETE | `/projects/:id` | Admin ou gerente. Retorna `204` e remove atividades e vínculos relacionados. |
+| GET | `/projects/:id/members` | Admin, gerente ou membro. |
+| POST | `/projects/:id/members` | Admin ou gerente. Adiciona por `email` de conta cadastrada. |
+| DELETE | `/projects/:id/members/:memberId` | Admin ou gerente. Usa o ID do vínculo exibido na resposta, não o ID da conta. |
+| GET | `/projects/:id/activities` | Admin, gerente ou membro. Lista todas as atividades desse projeto. |
+| POST | `/projects/:id/activities` | Admin ou gerente. Envia `titulo`, `descricao`, `prioridade`, `status`, `prazo` e `responsavelId` opcional ou nulo. |
+| PUT | `/projects/:id/activities/:activityId` | Admin ou gerente. Usa o mesmo corpo da criação. |
+| PATCH | `/projects/:id/activities/:activityId/status` | Admin, gerente ou responsável pela atividade. Envia `{ "status": "CONCLUIDA" }` ou outro status válido. |
+| DELETE | `/projects/:id/activities/:activityId` | Admin ou gerente. |
+| GET | `/activities/mine` | Conta autenticada. Retorna as atividades atribuídas à conta atual, com o projeto. |
 
-As listagens de atividades retornam o conjunto completo, sem paginação. Isso garante que os indicadores calculados no frontend usem todas as atividades do projeto.
+Projetos aceitam `PLANEJADO`, `EM_ANDAMENTO` e `CONCLUIDO`. Atividades aceitam `A_FAZER`, `EM_ANDAMENTO` e `CONCLUIDA`. As prioridades são `BAIXA`, `MEDIA` e `ALTA`.
 
-## Regras aplicadas no servidor
+### Paginação de projetos
 
-- o criador é sempre o gerente do projeto;
-- gerente e membros acessam apenas os projetos aos quais estão vinculados;
-- o papel global `ADMIN` não concede acesso implícito a projetos de terceiros;
-- somente o gerente altera o projeto, a equipe e os dados das atividades;
-- associações duplicadas são rejeitadas;
-- o gerente não é duplicado como membro e não pode ser removido;
-- uma conta só pode ser responsável se for gerente ou membro do mesmo projeto;
-- o responsável é opcional;
-- a atividade precisa pertencer ao projeto informado na rota;
-- somente gerente ou responsável altera o status;
-- um membro com qualquer atividade atribuída só pode ser removido depois que o gerente reatribuir essas atividades ou deixá-las sem responsável.
+`GET /projects?page=1&limit=12&status=PLANEJADO&search=portal` devolve os projetos acessíveis que satisfazem os dois filtros. A lista é ordenada pela criação mais recente, com o ID como desempate.
 
-Status aceitos:
+| Parâmetro | Valores |
+| --- | --- |
+| `page` | Inteiro entre 1 e 1.000.000. Padrão: 1. |
+| `limit` | Inteiro entre 1 e 100. Padrão: 12. |
+| `status` | Um dos status de projeto. Opcional. |
+| `search` | Trecho do nome do projeto, sem distinção entre maiúsculas e minúsculas. Até 120 caracteres após remover espaços nas extremidades. Opcional. |
+| `role` | `GERENTE`, `MEMBRO` ou `ADMIN`. O último seleciona projetos acessíveis pela administração global sem vínculo contextual. Opcional. |
 
-- projeto: `PLANEJADO`, `EM_ANDAMENTO`, `CONCLUIDO`;
-- atividade: `A_FAZER`, `EM_ANDAMENTO`, `CONCLUIDA`;
-- prioridade: `BAIXA`, `MEDIA`, `ALTA`.
+A resposta é `{ items, page, limit, total, totalPages }`. `total` considera o escopo de acesso e os filtros. Se não houver resultados, `items` fica vazio e `totalPages` é 0. Parâmetros inválidos retornam `422`. Cada projeto inclui `papelAtual` e `podeGerenciar`. Um administrador pode conservar um vínculo contextual e ainda ter permissão de gerência.
 
-Os campos obrigatórios, limites, enums, identificadores, formato das datas e ordem entre início e término são validados com Zod.
+## Permissões e persistência
 
-## SQLite
+- A API valida o JWT e consulta o papel vigente da conta no banco. Depois do logout, o mesmo token recebe `401`, inclusive após reiniciar a API. Outras sessões da conta continuam válidas. Somente o resumo do token e sua expiração são registrados para revogação.
+- Gerentes administram seus projetos. Membros leem os projetos vinculados e só alteram o status de atividades atribuídas a eles. Um membro sem permissão de escrita recebe `403`. Uma conta comum sem vínculo não pode ver o projeto por ID e recebe `404`.
+- Uma atividade só pode ser atribuída ao gerente ou a um membro do mesmo projeto. Vínculos duplicados são rejeitados. Antes de remover um membro, reatribua suas atividades ou deixe-as sem responsável.
 
-O banco padrão é `backend/data/gestor-tech.sqlite`. Ele é criado por `npm run db:init` ou na inicialização da API e permanece disponível após recarregar o navegador ou reiniciar o servidor.
+| Tabela | Relação |
+| --- | --- |
+| `users` | Contas com e-mail único, papel global e hash de senha. Uma conta pode gerenciar ou integrar vários projetos. |
+| `projects` | Cada projeto tem um gerente. |
+| `project_members` | Liga usuários e projetos. O par projeto/usuário é único. |
+| `activities` | Cada atividade pertence a um projeto e pode ter um responsável. |
+| `revoked_tokens` | Tabela técnica com os resumos de JWTs revogados e seus vencimentos. |
 
-Para listar tabelas e contas sem expor hashes:
+Excluir um projeto remove seus vínculos e atividades em cascata e preserva as contas. Os dados permanecem no mesmo arquivo após reiniciar o processo. `npm run db:info` inspeciona tabelas e contas sem mostrar hashes. Para iniciar com sincronização desativada, provisione previamente o esquema completo.
 
-```powershell
-npm run db:info
-```
+## Organização e verificações
 
-Em desenvolvimento, `DATABASE_SYNCHRONIZE=true` cria as tabelas `users`, `projects`, `project_members` e `activities`. Em produção, use migrações e `DATABASE_SYNCHRONIZE=false`.
+- `src/config/` e `src/database/` definem ambiente e conexão.
+- `src/routes/`, `src/controllers/`, `src/middlewares/` e `src/services/` organizam HTTP, validação, autenticação e regras de negócio.
+- `src/entities/` mapeia as tabelas. `src/scripts/` inicializa e inspeciona o banco.
+- `tests/integration.test.cjs` executa requisições HTTP reais sobre bancos temporários.
 
-## Scripts de qualidade
-
-```powershell
+```bash
 npm run type-check
 npm test
 npm run build
 ```
-
-`npm test` compila o backend e cria um banco SQLite temporário fora do banco de desenvolvimento. A suíte cobre o fluxo principal com duas contas, papel contextual entre projetos, duplicidade de membros, responsável inválido, isolamento de uma terceira conta, restrições do membro, autenticação, `ADMIN` sem vínculo e persistência após reabrir a conexão.
-
-## Organização
-
-```text
-src/
-├── config/         # ambiente
-├── controllers/    # validação e HTTP
-├── database/       # DataSource do TypeORM
-├── entities/       # User, Project, ProjectMember e Activity
-├── errors/         # erros de aplicação
-├── middlewares/    # autenticação e tratamento de erros
-├── routes/         # rotas REST
-├── scripts/        # inicialização e inspeção do banco
-├── services/       # regras de negócio e autorização
-└── types/          # extensões do Express
-```
-
-Histórico de eventos, exclusão de projetos, notificações e demais evoluções descritas na proposta não fazem parte deste MVP.

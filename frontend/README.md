@@ -1,123 +1,61 @@
 # Frontend — Gestor Tech
 
-Interface Vue 3 do Gestor Tech, desenhada como um workspace SaaS minimalista para projetos, equipes e atividades. O frontend está integrado à API REST Express do repositório e não contém dados mockados nem persistência local de projetos, membros ou atividades. Somente a sessão autenticada é mantida no `localStorage`.
+SPA em Vue 3 com Composition API e `<script setup lang="ts">`, TypeScript, Vite, Vue Router e Pinia. Reka UI fornece primitivas de diálogo e menu, Unovis renderiza os gráficos, Lucide fornece os ícones e Vue Sonner exibe feedback. As fontes são servidas por Fontsource.
 
-## Tecnologias
+## Execução local
 
-- Vue 3.5 com Composition API e `<script setup lang="ts">`;
-- TypeScript 6, Vite 8, Vue Router 5 e Pinia 4;
-- Reka UI para primitivas acessíveis de Dialog, Alert Dialog e Dropdown Menu;
-- Unovis para os gráficos responsivos do dashboard;
-- Lucide (`@lucide/vue`) para iconografia consistente;
-- Vue Sonner para notificações de sucesso e erro;
-- Fontsource para servir Inter e Plus Jakarta Sans localmente.
-- Vitest para testar as regras dos indicadores.
+Siga o [guia de execução](../ENTREGA.md) para instalar os pacotes e iniciar a API e o frontend. O frontend usa `http://localhost:5173` no roteiro. Execute os scripts a partir de `frontend/`.
 
-O projeto não utiliza Tailwind CSS. Os tokens e componentes já existentes eram baseados em CSS escopado; o redesign preservou essa arquitetura e centralizou o design system em custom properties, evitando introduzir uma migração estrutural sem benefício funcional.
+| Variável | Padrão | Uso |
+| --- | --- | --- |
+| `VITE_API_URL` | `http://localhost:8080` | URL base da API. |
+| `VITE_API_TIMEOUT_MS` | `15000` | Timeout das requisições em milissegundos. |
 
-## Requisitos e execução
-
-- Node.js `^22.18.0` ou `>=24.12.0`;
-- npm.
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Copie o arquivo de ambiente e ajuste a origem do backend se necessário:
-
-```bash
-cp .env.example .env
-```
-
-No PowerShell, o equivalente é `Copy-Item .env.example .env`. O Vite exibirá a aplicação normalmente em `http://localhost:5173`.
-
-`VITE_API_URL` define a URL base da API e usa `http://localhost:8080` quando omitida. `VITE_API_TIMEOUT_MS` controla o timeout das requisições e usa 15 segundos por padrão. O backend deve liberar a origem do frontend via CORS.
-
-## Integração com a API
-
-O cliente em `src/services/api.ts` centraliza:
-
-- cabeçalhos JSON e `Authorization: Bearer <token>`;
-- timeout e mensagens para indisponibilidade da API;
-- leitura das mensagens de erro retornadas pelo backend;
-- limpeza da sessão ao receber `401 Unauthorized`.
-
-Login e cadastro só criam uma sessão quando a API devolve `{ token, user }`. Em uma recarga, o guard das rotas protegidas valida a sessão por `GET /auth/me`. As antigas chaves da simulação local são removidas na inicialização para impedir que o token fixo de desenvolvimento continue liberando acesso.
-
-Os serviços esperam respostas JSON diretas, sem envelope `data`. O contrato completo de endpoints e campos está em `../backend/README.md`.
-
-## Design system
-
-Os tokens ficam em `src/assets/styles/variables.css` e cobrem:
-
-- paleta oficial e cores semânticas;
-- superfícies, bordas e divisórias;
-- Inter para interface e Plus Jakarta Sans para títulos;
-- escala de espaçamento baseada em 4 px;
-- raios, sombras e elevações;
-- alturas de controles e dimensões de layout;
-- durações, easing e estados interativos.
-
-A aplicação possui somente tema claro. O fundo principal usa `#FEFDFF`, a cor primária é `#0E79B2`, sucesso usa `#00A878`, atenção usa `#F1D302` e o foreground usa `#1D1E2C`.
-
-Componentes reutilizáveis principais:
-
-```text
-src/components/
-├── dashboard/      # gráficos, métricas, prazos, equipe e atividades
-├── layout/         # sidebar, navbar e menu do usuário
-├── projects/       # navegação interna do projeto
-└── ui/             # botões, campos, cards, badges, tabela, sheet,
-                    # confirmação, skeleton, empty state, filtros e avatares
-```
-
-Entre os padrões compartilhados estão `PageHeader`, `StatCard`, `StatusBadge`, `PriorityBadge`, `EmptyState`, `LoadingSkeleton`, `ConfirmDialog`, `AppDataTable`, `SearchInput`, `FilterBar`, `ProgressIndicator`, `UserAvatar`, `SectionHeader` e `FormField`.
+Consulte o [exemplo de ambiente](.env.example). Se usar outro host ou porta no frontend, ajuste também o `CORS_ORIGINS` do backend. No build de produção, informe as variáveis Vite antes de compilar.
 
 ## Rotas
 
-| Rota | Finalidade |
-|---|---|
-| `/login` | autenticação pela API |
-| `/cadastro` | criação de conta pela API |
-| `/dashboard` | seleção de projeto, KPIs, gráficos, prazos e equipe |
-| `/projetos` | busca, filtros e listagem de projetos |
-| `/projetos/novo` | criação de projeto |
-| `/projetos/:projectId` | visão geral e indicadores do projeto |
-| `/projetos/:projectId/editar` | edição pelo gerente |
-| `/projetos/:projectId/equipe` | inclusão e remoção de membros |
-| `/projetos/:projectId/atividades` | CRUD, filtros e atualização de status |
-| `/minhas-atividades` | atividades atribuídas ao usuário atual |
+| Rota | Acesso e finalidade |
+| --- | --- |
+| `/` | Público. Apresentação da plataforma. |
+| `/login`, `/cadastro` | Públicas. Autenticação e criação de conta. |
+| `/dashboard` | Autenticado. Seleção do projeto, métricas, gráficos, prazos e equipe. |
+| `/projetos`, `/projetos/novo` | Autenticado. Listagem paginada, filtros e criação. |
+| `/projetos/:projectId` | Projeto acessível. Visão geral, indicadores e exclusão por admin ou gerente. |
+| `/projetos/:projectId/editar` | Admin ou gerente do projeto. |
+| `/projetos/:projectId/equipe` | Projeto acessível. Admin ou gerente pode incluir e remover vínculos. |
+| `/projetos/:projectId/atividades` | Projeto acessível. CRUD por admin ou gerente. O responsável pode atualizar o status da sua atividade. |
+| `/minhas-atividades` | Kanban com atividades atribuídas à conta e atividades dos projetos que ela pode gerenciar. |
+| `/administracao/usuarios` | Somente admin. Consulta de contas cadastradas. |
 
-## Regras preservadas
+Endereços desconhecidos exibem a página 404. Um visitante que tenta acessar uma rota protegida é direcionado ao login. O login leva a `/dashboard` e o logout volta a `/`.
 
-- o papel é contextual ao projeto, não global;
-- somente o gerente vê ações de edição, equipe e CRUD de atividades;
-- o gerente ou o responsável pode atualizar o status de uma atividade;
-- atraso é uma condição derivada do prazo e não um status;
-- progresso é calculado por atividades concluídas sobre o total;
-- a remoção de um membro é bloqueada até que suas atividades sejam reatribuídas ou fiquem sem responsável.
+## Dados, sessão e permissões
 
-Essas regras orientam a experiência no cliente e são impostas novamente pelo backend. Ocultar uma ação na interface não constitui uma camada de autorização segura.
+- `src/services/api.ts` centraliza JSON, cabeçalho Bearer, timeout e tratamento de erros. Projetos, equipe e atividades usam a API real. Somente dados de sessão são mantidos no `localStorage`.
+- A store Pinia restaura a sessão por `GET /auth/me`. O logout chama `POST /auth/logout` e limpa a sessão no navegador. Se a API estiver indisponível, o navegador encerra a sessão local e informa que não recebeu confirmação do servidor.
+- A página de projetos usa a paginação, os filtros e a busca por nome da API. Dashboard e Kanban percorrem as páginas de projetos necessárias. O dashboard usa todas as atividades do projeto selecionado, inclusive para o percentual de conclusão.
+- A interface usa a permissão devolvida pela API para ocultar ações de gerência e impedir que um membro abra a edição por URL direta. O backend valida novamente cada operação.
 
-## Responsividade e acessibilidade
+Consulte os [endpoints e as regras do backend](../backend/README.md#contrato-rest).
 
-- sidebar expandida no desktop, compacta no tablet e navegação inferior no smartphone;
-- tabelas com região rolável e acessível em telas estreitas;
-- dialogs e sheets com foco gerenciado pelo Reka UI;
-- labels, mensagens de erro, `aria-live` dos toasts e foco visível;
-- contraste semântico e suporte a `prefers-reduced-motion`;
-- fontes locais, evitando dependência de CDN em tempo de execução.
+## Organização
 
-## Validação
+| Diretório | Conteúdo |
+| --- | --- |
+| `src/router/`, `src/layouts/`, `src/views/` | Rotas, guards, layouts e telas públicas e restritas |
+| `src/stores/`, `src/services/`, `src/types/` | Sessão, integração REST, testes de serviço e contratos TypeScript |
+| `src/components/` | Componentes de navegação, dashboard, projetos e UI reutilizável |
+| `src/assets/styles/` | Tokens de cor, espaçamento, tipografia e estilos comuns |
+
+A interface usa tema claro, navegação inferior em telas pequenas, regiões roláveis nas tabelas e primitivas de foco do Reka UI para diálogos e painéis.
+
+## Verificações
 
 ```bash
 npm run type-check
 npm test
 npm run build
-npm audit --audit-level=high
 ```
 
-`npm test` valida projeto vazio, totais, percentual e as condições de atraso. `npm run build` executa o typecheck antes de gerar o bundle em `dist/`. Não há lint configurado neste repositório.
+No PowerShell, use `npm.cmd`. O Vitest cobre métricas do dashboard e a composição de dados do Kanban. O build de produção executa o typecheck e gera o bundle em `dist/`.
