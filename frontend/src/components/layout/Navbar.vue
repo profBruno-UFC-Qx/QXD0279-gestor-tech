@@ -11,11 +11,6 @@ const breadcrumbs = computed(() => {
     const items = route.meta.breadcrumbs
     return Array.isArray(items) ? items.map(String) : ['Gestor Tech', title.value]
 })
-
-const contextualAction = computed(() => {
-    if (route.name === 'projects') return { label: 'Novo projeto', name: 'projects', params: {}, query: { novo: '1' } }
-    return null
-})
 </script>
 
 <template>
@@ -27,14 +22,6 @@ const contextualAction = computed(() => {
                 <span :class="{ current: index === breadcrumbs.length - 1 }">{{ item }}</span>
             </template>
         </nav>
-
-        <div class="actions">
-            <router-link v-if="contextualAction" class="contextual-action" :to="contextualAction" :aria-label="contextualAction.label">
-                <AppIcon name="plus" :size="17" />
-                <span>{{ contextualAction.label }}</span>
-            </router-link>
-            <div class="mobile-user"><UserMenu compact /></div>
-        </div>
     </header>
 </template>
 
