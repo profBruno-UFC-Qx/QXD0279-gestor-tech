@@ -9,6 +9,11 @@ const router = createRouter({
     scrollBehavior: () => ({ top: 0 }),
     routes: [
         {
+            path: '/',
+            name: 'home',
+            component: () => import('@/views/HomeView.vue'),
+        },
+        {
             path: '/login',
             component: AuthLayout,
             children: [
@@ -33,9 +38,8 @@ const router = createRouter({
         {
             path: '/',
             component: AppLayout,
-            beforeEnter: authGuard,
+            meta: { requiresAuth: true },
             children: [
-                { path: '', redirect: { name: 'dashboard' } },
                 {
                     path: 'dashboard',
                     name: 'dashboard',
@@ -87,6 +91,12 @@ const router = createRouter({
                     meta: { title: 'Kanban', breadcrumbs: ['Gestor Tech', 'Kanban'] },
                     component: () => import('@/views/activities/MyActivitiesView.vue'),
                 },
+                {
+                    path: 'administracao/usuarios',
+                    name: 'admin-users',
+                    meta: { title: 'Usuários', breadcrumbs: ['Administração', 'Usuários'], adminOnly: true },
+                    component: () => import('@/views/admin/AdminUsersView.vue'),
+                },
             ],
         },
         {
@@ -96,5 +106,7 @@ const router = createRouter({
         },
     ],
 })
+
+router.beforeEach(authGuard)
 
 export default router

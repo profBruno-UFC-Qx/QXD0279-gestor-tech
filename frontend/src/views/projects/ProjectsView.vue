@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
@@ -20,11 +20,11 @@ import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { calculateProjectMetrics, listProjectActivities } from '@/services/activity'
 import { getErrorMessage } from '@/services/errors'
 import { listProjectMembers } from '@/services/member'
-import { createProject, listProjects } from '@/services/project'
+import { createProject, listProjectPage } from '@/services/project'
 import { useAuthStore } from '@/stores/auth.store'
 import type { ProjectMetrics } from '@/types/Activity'
-import type { Project, ProjectPayload, ProjectStatus } from '@/types/Project'
-import { formatDate, projectStatusLabels } from '@/utils/labels'
+import type { Project, ProjectPayload, ProjectRole, ProjectStatus } from '@/types/Project'
+import { formatDate, projectRoleLabels, projectStatusLabels } from '@/utils/labels'
 
 interface ProjectListItem {
     project: Project
@@ -40,15 +40,15 @@ const isLoading = ref(true)
 const errorMessage = ref('')
 const search = ref('')
 const statusFilter = ref<'TODOS' | ProjectStatus>('TODOS')
-const roleFilter = ref<'TODOS' | 'GERENTE' | 'MEMBRO'>('TODOS')
+const roleFilter = ref<'TODOS' | ProjectRole>('TODOS')
+const pagination = ref({ page: 1, total: 0, totalPages: 0 })
+const hasFilters = computed(() => Boolean(search.value.trim()) || statusFilter.value !== 'TODOS' || roleFilter.value !== 'TODOS')
 const showCreatePanel = ref(false)
 const isSaving = ref(false)
 const createError = ref('')
 const form = reactive<ProjectPayload>({ nome: '', descricao: '', dataInicio: '', dataFim: '', status: 'PLANEJADO' })
 
-function isManager(project: Project): boolean {
-    return project.gerenteId === authStore.user?.id || project.papelAtual === 'GERENTE'
-}
+let listRequest: AbortController | undefined
 
 function projectHealth(item: ProjectListItem): { label: string; tone: 'success' | 'warning' | 'danger' } {
     if (item.project.status === 'CONCLUIDO') return { label: 'No prazo', tone: 'success' }
@@ -102,13 +102,9 @@ async function handleCreateProject(): Promise<void> {
     isSaving.value = true
     try {
         const project = await createProject(form)
-        items.value.unshift({
-            project,
-            metrics: { total: 0, concluidas: 0, pendentes: 0, atrasadas: 0, percentualConclusao: 0 },
-            team: [{ id: project.gerenteId, name: project.gerente?.nome ?? authStore.user?.nome ?? 'Gerente' }],
-        })
         closeCreateProject()
         toast.success('Projeto criado', { description: `${project.nome} foi adicionado ao portfólio.` })
+        await loadProjects()
     } catch (error: unknown) {
         createError.value = getErrorMessage(error, 'Não foi possível criar o projeto.')
     } finally {
@@ -116,20 +112,28 @@ async function handleCreateProject(): Promise<void> {
     }
 }
 
-const filteredItems = computed(() => {
-    const term = search.value.trim().toLocaleLowerCase('pt-BR')
-    return items.value.filter(({ project }) => {
-        const matchesSearch = !term || `${project.nome} ${project.descricao}`.toLocaleLowerCase('pt-BR').includes(term)
-        const matchesStatus = statusFilter.value === 'TODOS' || project.status === statusFilter.value
-        const role = isManager(project) ? 'GERENTE' : 'MEMBRO'
-        return matchesSearch && matchesStatus && (roleFilter.value === 'TODOS' || roleFilter.value === role)
-    })
-})
+async function loadProjects(page = 1): Promise<void> {
+    listRequest?.abort()
+    const request = new AbortController()
+    listRequest = request
+    isLoading.value = true
+    errorMessage.value = ''
 
-onMounted(async () => {
     try {
-        const projects = await listProjects()
-        items.value = await Promise.all(projects.map(async (project) => {
+        const result = await listProjectPage({
+            page,
+            search: search.value.trim(),
+            status: statusFilter.value === 'TODOS' ? undefined : statusFilter.value,
+            role: roleFilter.value === 'TODOS' ? undefined : roleFilter.value,
+            signal: request.signal,
+        })
+        if (request.signal.aborted) return
+        const lastPage = Math.max(1, result.totalPages)
+        if (page > lastPage) {
+            await loadProjects(lastPage)
+            return
+        }
+        const details = await Promise.all(result.items.map(async (project) => {
             const [activities, members] = await Promise.all([listProjectActivities(project.id), listProjectMembers(project.id)])
             return {
                 project,
@@ -140,36 +144,51 @@ onMounted(async () => {
                 ],
             }
         }))
-        await consumeCreateQuery()
+        if (request.signal.aborted) return
+        items.value = details
+        pagination.value = { page: result.page, total: result.total, totalPages: result.totalPages }
     } catch (error: unknown) {
-        errorMessage.value = getErrorMessage(error, 'Não foi possível carregar os projetos.')
+        if (!request.signal.aborted) {
+            errorMessage.value = getErrorMessage(error, 'Não foi possível carregar os projetos.')
+        }
     } finally {
-        isLoading.value = false
+        if (!request.signal.aborted) isLoading.value = false
     }
-})
+}
 
-watch(() => route.query.novo, async () => { if (!isLoading.value) await consumeCreateQuery() })
+onMounted(async () => {
+    void loadProjects()
+    await consumeCreateQuery()
+})
+onBeforeUnmount(() => listRequest?.abort())
+watch(() => route.query.novo, consumeCreateQuery)
+watch([search, statusFilter, roleFilter], (_values, _previous, onCleanup) => {
+    listRequest?.abort()
+    isLoading.value = true
+    const timeout = window.setTimeout(() => void loadProjects(), 250)
+    onCleanup(() => window.clearTimeout(timeout))
+})
 </script>
 
 <template>
     <section class="page-stack">
-        <PageHeader eyebrow="Workspace" title="Projetos" description="Acompanhe os projetos que você gerencia e aqueles dos quais participa.">
+        <PageHeader eyebrow="Workspace" title="Projetos" :description="authStore.user?.role === 'ADMIN' ? 'Consulte e gerencie todos os projetos da plataforma.' : 'Acompanhe os projetos que você gerencia e aqueles dos quais participa.'">
             <template #actions><BaseButton @click="openCreateProject"><template #icon><AppIcon name="plus" :size="17" /></template>Novo projeto</BaseButton></template>
         </PageHeader>
 
+        <FilterBar>
+                <SearchInput v-model="search" placeholder="Buscar por nome" label="Buscar projetos" :maxlength="120" />
+                <template #filters>
+                    <label><span class="sr-only">Filtrar por status</span><select v-model="statusFilter"><option value="TODOS">Todos os status</option><option value="PLANEJADO">Planejados</option><option value="EM_ANDAMENTO">Em andamento</option><option value="CONCLUIDO">Concluídos</option></select></label>
+                    <label><span class="sr-only">Filtrar por papel</span><select v-model="roleFilter"><option value="TODOS">Todos os papéis</option><option value="GERENTE">Gerenciados por mim</option><option value="MEMBRO">Participo</option><option v-if="authStore.user?.role === 'ADMIN'" value="ADMIN">Acesso administrativo</option></select></label>
+                </template>
+        </FilterBar>
         <LoadingSkeleton v-if="isLoading" variant="cards" :rows="4" />
         <div v-else-if="errorMessage" class="error-banner" role="alert">{{ errorMessage }}</div>
         <template v-else>
-            <FilterBar v-if="items.length">
-                <SearchInput v-model="search" placeholder="Buscar por nome ou descrição" label="Buscar projetos" />
-                <template #filters>
-                    <label><span class="sr-only">Filtrar por status</span><select v-model="statusFilter"><option value="TODOS">Todos os status</option><option value="PLANEJADO">Planejados</option><option value="EM_ANDAMENTO">Em andamento</option><option value="CONCLUIDO">Concluídos</option></select></label>
-                    <label><span class="sr-only">Filtrar por papel</span><select v-model="roleFilter"><option value="TODOS">Todos os papéis</option><option value="GERENTE">Gerenciados por mim</option><option value="MEMBRO">Participo</option></select></label>
-                </template>
-            </FilterBar>
 
-            <div v-if="filteredItems.length" class="project-grid">
-                <BaseCard v-for="item in filteredItems" :key="item.project.id" interactive class="project-card">
+            <div v-if="items.length" class="project-grid">
+                <BaseCard v-for="item in items" :key="item.project.id" interactive class="project-card">
                     <div class="card-top">
                         <span class="project-icon"><AppIcon name="projects" :size="19" /></span>
                         <StatusBadge :value="item.project.status" :label="projectStatusLabels[item.project.status]" />
@@ -177,7 +196,7 @@ watch(() => route.query.novo, async () => { if (!isLoading.value) await consumeC
                     <div class="card-copy"><h2>{{ item.project.nome }}</h2><p>{{ item.project.descricao || 'Projeto sem descrição.' }}</p></div>
                     <div class="health-row"><span>Saúde do projeto</span><StatusBadge :label="projectHealth(item).label" :tone="projectHealth(item).tone" /></div>
                     <ProgressIndicator :value="item.metrics.percentualConclusao" :label="`${item.metrics.concluidas} de ${item.metrics.total} concluídas`" size="sm" />
-                    <div class="project-meta"><span><AppIcon name="calendar" :size="15" />{{ formatDate(item.project.dataInicio) }} — {{ formatDate(item.project.dataFim) }}</span><span>{{ isManager(item.project) ? 'Você gerencia' : 'Você participa' }}</span></div>
+                    <div class="project-meta"><span><AppIcon name="calendar" :size="15" />{{ formatDate(item.project.dataInicio) }} — {{ formatDate(item.project.dataFim) }}</span><span>{{ projectRoleLabels[item.project.papelAtual] }}</span></div>
                     <div class="card-footer">
                         <div class="avatar-stack" :aria-label="`${item.team.length} pessoas no projeto`">
                             <UserAvatar v-for="person in item.team.slice(0, 4)" :key="person.id" :name="person.name" size="sm" />
@@ -188,10 +207,15 @@ watch(() => route.query.novo, async () => { if (!isLoading.value) await consumeC
                 </BaseCard>
             </div>
 
-            <EmptyState v-else-if="items.length" icon="search" title="Nenhum projeto encontrado" description="Ajuste a busca ou os filtros para encontrar outro projeto." />
+            <EmptyState v-else-if="hasFilters" icon="search" title="Nenhum projeto encontrado" description="Ajuste a busca ou os filtros para encontrar outro projeto." />
             <EmptyState v-else icon="projects" title="Nenhum projeto por aqui" description="Crie um projeto para organizar a equipe, distribuir atividades e acompanhar o progresso.">
                 <template #actions><BaseButton @click="openCreateProject">Criar primeiro projeto</BaseButton></template>
             </EmptyState>
+            <nav v-if="pagination.totalPages > 0" class="pagination" aria-label="Paginação dos projetos">
+                <BaseButton variant="secondary" :disabled="pagination.page <= 1" @click="loadProjects(pagination.page - 1)">Anterior</BaseButton>
+                <span aria-live="polite">Página {{ pagination.page }} de {{ pagination.totalPages }} · Total: {{ pagination.total }}</span>
+                <BaseButton variant="secondary" :disabled="pagination.page >= pagination.totalPages" @click="loadProjects(pagination.page + 1)">Próxima</BaseButton>
+            </nav>
         </template>
 
         <AppSheet :open="showCreatePanel" title="Novo projeto" description="Crie o projeto sem sair do contexto do portfólio." @update:open="$event ? (showCreatePanel = true) : closeCreateProject()">
@@ -206,6 +230,7 @@ watch(() => route.query.novo, async () => { if (!isLoading.value) await consumeC
 </template>
 
 <style scoped>
+.pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-3); }
 .project-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
 .project-card { position: relative; display: grid; min-height: 390px; align-content: start; gap: var(--space-4); }
 .card-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {
-    AlertDialogAction,
     AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
@@ -30,7 +29,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-    <AlertDialogRoot :open="props.open" @update:open="emit('update:open', $event)">
+    <AlertDialogRoot :open="props.open" @update:open="!busy && emit('update:open', $event)">
         <AlertDialogPortal>
             <AlertDialogOverlay class="dialog-overlay" />
             <AlertDialogContent class="dialog-content">
@@ -41,9 +40,9 @@ const emit = defineEmits<{
                 <AlertDialogDescription class="dialog-description">{{ description }}</AlertDialogDescription>
                 <div class="dialog-actions">
                     <AlertDialogCancel class="dialog-button dialog-button--secondary" :disabled="busy">Cancelar</AlertDialogCancel>
-                    <AlertDialogAction class="dialog-button" :class="danger ? 'dialog-button--danger' : 'dialog-button--primary'" :disabled="busy" @click.prevent="emit('confirm')">
+                    <button type="button" class="dialog-button" :class="danger ? 'dialog-button--danger' : 'dialog-button--primary'" :disabled="busy" @click="emit('confirm')">
                         {{ busy ? 'Aguarde...' : confirmLabel }}
-                    </AlertDialogAction>
+                    </button>
                 </div>
             </AlertDialogContent>
         </AlertDialogPortal>

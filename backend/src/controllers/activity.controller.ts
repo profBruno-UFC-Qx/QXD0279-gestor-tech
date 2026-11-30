@@ -6,7 +6,7 @@ import { activitySchema, activityStatusSchema, positiveIdSchema } from './valida
 export async function listForProject(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
         const projectId = positiveIdSchema.parse(req.params.id)
-        res.json(await activityService.listProjectActivities(projectId, req.auth!.userId))
+        res.json(await activityService.listProjectActivities(projectId, req.auth!))
     } catch (error: unknown) {
         next(error)
     }
@@ -26,7 +26,7 @@ export async function create(req: Request, res: Response, next: NextFunction): P
         const activity = await activityService.createActivity(
             projectId,
             activitySchema.parse(req.body),
-            req.auth!.userId,
+            req.auth!,
         )
         res.status(201).json(activity)
     } catch (error: unknown) {
@@ -42,7 +42,7 @@ export async function update(req: Request, res: Response, next: NextFunction): P
             projectId,
             activityId,
             activitySchema.parse(req.body),
-            req.auth!.userId,
+            req.auth!,
         )
         res.json(activity)
     } catch (error: unknown) {
@@ -59,7 +59,7 @@ export async function updateStatus(req: Request, res: Response, next: NextFuncti
             projectId,
             activityId,
             status,
-            req.auth!.userId,
+            req.auth!,
         )
         res.json(activity)
     } catch (error: unknown) {
@@ -71,7 +71,7 @@ export async function remove(req: Request, res: Response, next: NextFunction): P
     try {
         const projectId = positiveIdSchema.parse(req.params.id)
         const activityId = positiveIdSchema.parse(req.params.activityId)
-        await activityService.deleteActivity(projectId, activityId, req.auth!.userId)
+        await activityService.deleteActivity(projectId, activityId, req.auth!)
         res.status(204).send()
     } catch (error: unknown) {
         next(error)

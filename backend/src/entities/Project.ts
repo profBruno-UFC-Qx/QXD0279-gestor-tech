@@ -9,6 +9,7 @@ import {
 } from 'typeorm'
 
 import { User } from './User'
+import type { ProjectMember } from './ProjectMember'
 
 export enum ProjectStatus {
     PLANEJADO = 'PLANEJADO',
@@ -18,6 +19,9 @@ export enum ProjectStatus {
 
 @Entity({ name: 'projects' })
 export class Project {
+    // Vínculo do usuário atual, mapeado somente nas consultas de acesso.
+    currentMembership?: ProjectMember
+
     @PrimaryGeneratedColumn()
     id!: number
 

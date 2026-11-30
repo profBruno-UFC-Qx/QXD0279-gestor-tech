@@ -18,3 +18,11 @@ export async function register(data: RegisterRequest): Promise<AuthResponse> {
 export async function getCurrentUser(): Promise<User> {
     return apiRequest<User>('/auth/me')
 }
+
+export async function logout(): Promise<void> {
+    await apiRequest<void>('/auth/logout', { method: 'POST' })
+}
+
+export async function listUsers(): Promise<User[]> {
+    return apiRequest<User[]>('/admin/users')
+}

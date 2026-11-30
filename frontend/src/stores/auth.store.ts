@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { toast } from 'vue-sonner'
 
 import * as authService from '@/services/auth'
 import { AUTH_UNAUTHORIZED_EVENT } from '@/services/api'
@@ -74,31 +75,35 @@ export const useAuthStore = defineStore('auth', () => {
             setAuthUser(currentUser)
             return true
         } catch {
-            logout()
+            clearSession()
             return false
         } finally {
             isInitialized.value = true
         }
     }
 
-    function logout(): void {
+    function clearSession(): void {
         user.value = null
         token.value = null
         removeAuthSession()
         isInitialized.value = true
+        toast.dismiss()
     }
 
-    function handleUnauthorized(): void {
-        user.value = null
-        token.value = null
-        isInitialized.value = true
+    async function logout(): Promise<void> {
+        const activeToken = token.value
+        try {
+            if (activeToken) await authService.logout()
+        } finally {
+            if (token.value === activeToken) clearSession()
+        }
     }
 
-    window.addEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized)
+    window.addEventListener(AUTH_UNAUTHORIZED_EVENT, clearSession)
 
     if (import.meta.hot) {
         import.meta.hot.dispose(() => {
-            window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized)
+            window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, clearSession)
         })
     }
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -15,7 +15,6 @@ const isLoading = ref(false)
 const formError = ref('')
 const fieldErrors = reactive({ email: '', password: '' })
 const authStore = useAuthStore()
-const route = useRoute()
 const router = useRouter()
 
 function validateForm(): boolean {
@@ -31,10 +30,7 @@ async function handleLogin(): Promise<void> {
     try {
         await authStore.login({ email: email.value.trim(), senha: password.value })
         toast.success('Sessão iniciada', { description: 'Bem-vindo ao Gestor Tech.' })
-        const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
-            ? route.query.redirect
-            : '/dashboard'
-        await router.push(redirect)
+        await router.replace({ name: 'dashboard' })
     } catch (error: unknown) {
         formError.value = getErrorMessage(error, 'Não foi possível iniciar a sessão.')
     } finally {

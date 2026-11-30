@@ -53,6 +53,7 @@ describe('indicadores do projeto', () => {
                     status: 'EM_ANDAMENTO',
                     gerenteId: 10,
                     papelAtual: 'GERENTE',
+                    podeGerenciar: true,
                 },
                 {
                     id: 2,
@@ -63,6 +64,7 @@ describe('indicadores do projeto', () => {
                     status: 'EM_ANDAMENTO',
                     gerenteId: 20,
                     papelAtual: 'MEMBRO',
+                    podeGerenciar: false,
                 },
             ]
             const assignedToMe = { ...activity(1, '2026-11-20', 'A_FAZER'), projetoId: 2, responsavelId: 10 }

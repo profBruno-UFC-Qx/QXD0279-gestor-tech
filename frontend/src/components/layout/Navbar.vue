@@ -14,9 +14,6 @@ const breadcrumbs = computed(() => {
 
 const contextualAction = computed(() => {
     if (route.name === 'projects') return { label: 'Novo projeto', name: 'projects', params: {}, query: { novo: '1' } }
-    if (route.name === 'project-activities' && route.params.projectId) {
-        return { label: 'Nova atividade', name: 'project-activities', params: { projectId: route.params.projectId }, query: { nova: '1' } }
-    }
     return null
 })
 </script>
@@ -32,7 +29,7 @@ const contextualAction = computed(() => {
         </nav>
 
         <div class="actions">
-            <router-link v-if="contextualAction" class="contextual-action" :to="contextualAction">
+            <router-link v-if="contextualAction" class="contextual-action" :to="contextualAction" :aria-label="contextualAction.label">
                 <AppIcon name="plus" :size="17" />
                 <span>{{ contextualAction.label }}</span>
             </router-link>

@@ -16,14 +16,12 @@ import { calculateProjectMetrics, listProjectActivities } from '@/services/activ
 import { getErrorMessage } from '@/services/errors'
 import { listProjectMembers } from '@/services/member'
 import { listProjects } from '@/services/project'
-import { useAuthStore } from '@/stores/auth.store'
 import type { Activity, ProjectMetrics } from '@/types/Activity'
 import type { Project } from '@/types/Project'
 import type { ProjectMember } from '@/types/ProjectMember'
 import { compareByDeadline } from '@/utils/activities'
 import { projectStatusLabels } from '@/utils/labels'
 
-const authStore = useAuthStore()
 const projects = ref<Project[]>([])
 const selectedProjectId = ref<number | null>(null)
 const activities = ref<Activity[]>([])
@@ -35,7 +33,7 @@ const errorMessage = ref('')
 const emptyMetrics: ProjectMetrics = { total: 0, concluidas: 0, pendentes: 0, atrasadas: 0, percentualConclusao: 0 }
 const project = computed(() => projects.value.find((item) => item.id === selectedProjectId.value) ?? null)
 const metrics = computed(() => activities.value.length ? calculateProjectMetrics(activities.value) : emptyMetrics)
-const canManage = computed(() => project.value?.gerenteId === authStore.user?.id || project.value?.papelAtual === 'GERENTE')
+const canManage = computed(() => project.value?.podeGerenciar === true)
 
 const statusDistribution = computed<DistributionItem[]>(() => [
     { label: 'A fazer', value: activities.value.filter((item) => item.status === 'A_FAZER').length, color: 'var(--color-chart-blue)' },
@@ -57,14 +55,19 @@ const relevantActivities = computed(() => [...activities.value]
 async function loadProjectData(projectId: number): Promise<void> {
     isProjectLoading.value = true
     errorMessage.value = ''
+    activities.value = []
+    members.value = []
     try {
         const [activityData, memberData] = await Promise.all([listProjectActivities(projectId), listProjectMembers(projectId)])
+        if (selectedProjectId.value !== projectId) return
         activities.value = activityData
         members.value = memberData
     } catch (error: unknown) {
-        errorMessage.value = getErrorMessage(error, 'Não foi possível carregar os dados do projeto.')
+        if (selectedProjectId.value === projectId) {
+            errorMessage.value = getErrorMessage(error, 'Não foi possível carregar os dados do projeto.')
+        }
     } finally {
-        isProjectLoading.value = false
+        if (selectedProjectId.value === projectId) isProjectLoading.value = false
     }
 }
 

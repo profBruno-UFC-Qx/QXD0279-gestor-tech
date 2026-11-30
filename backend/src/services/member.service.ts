@@ -5,6 +5,7 @@ import { Activity } from '../entities/Activity'
 import { ProjectMember } from '../entities/ProjectMember'
 import { User, type UserRole } from '../entities/User'
 import { AppError } from '../errors/AppError'
+import type { Actor } from '../types/auth'
 import { getAccessibleProject, requireProjectManager } from './project-access.service'
 
 export interface ProjectMemberResponse {
@@ -33,8 +34,8 @@ function toMemberResponse(member: ProjectMember): ProjectMemberResponse {
     }
 }
 
-export async function listMembers(projectId: number, userId: number): Promise<ProjectMemberResponse[]> {
-    await getAccessibleProject(projectId, userId)
+export async function listMembers(projectId: number, actor: Actor): Promise<ProjectMemberResponse[]> {
+    await getAccessibleProject(projectId, actor)
     const members = await AppDataSource.getRepository(ProjectMember).find({
         where: { projetoId: projectId },
         relations: { usuario: true },
@@ -46,9 +47,9 @@ export async function listMembers(projectId: number, userId: number): Promise<Pr
 export async function addMember(
     projectId: number,
     emailInput: string,
-    userId: number,
+    actor: Actor,
 ): Promise<ProjectMemberResponse> {
-    const project = await requireProjectManager(projectId, userId)
+    const project = await requireProjectManager(projectId, actor)
     const email = emailInput.trim().toLowerCase()
     const user = await AppDataSource.getRepository(User).findOne({ where: { email } })
 
@@ -74,8 +75,8 @@ export async function addMember(
     return toMemberResponse(member)
 }
 
-export async function removeMember(projectId: number, memberId: number, userId: number): Promise<void> {
-    const project = await requireProjectManager(projectId, userId)
+export async function removeMember(projectId: number, memberId: number, actor: Actor): Promise<void> {
+    const project = await requireProjectManager(projectId, actor)
     const repository = AppDataSource.getRepository(ProjectMember)
     const member = await repository.findOne({
         where: { id: memberId, projetoId: projectId },

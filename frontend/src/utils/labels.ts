@@ -1,5 +1,11 @@
 import type { ActivityPriority, ActivityStatus } from '@/types/Activity'
-import type { ProjectStatus } from '@/types/Project'
+import type { ProjectRole, ProjectStatus } from '@/types/Project'
+
+export const projectRoleLabels: Record<ProjectRole, string> = {
+    GERENTE: 'Gerente',
+    MEMBRO: 'Membro',
+    ADMIN: 'Administrador',
+}
 
 export const projectStatusLabels: Record<ProjectStatus, string> = {
     PLANEJADO: 'Planejado',

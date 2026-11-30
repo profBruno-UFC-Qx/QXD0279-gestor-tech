@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 
 import ProjectBurndownChart from '@/components/projects/ProjectBurndownChart.vue'
 import ProjectTabs from '@/components/projects/ProjectTabs.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -14,21 +17,37 @@ import StatCard from '@/components/ui/StatCard.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { calculateProjectMetrics, listProjectActivities } from '@/services/activity'
 import { getErrorMessage } from '@/services/errors'
-import { getProject } from '@/services/project'
-import { useAuthStore } from '@/stores/auth.store'
+import { deleteProject, getProject } from '@/services/project'
 import type { Activity, ProjectMetrics } from '@/types/Activity'
 import type { Project } from '@/types/Project'
-import { formatDate, projectStatusLabels } from '@/utils/labels'
+import { formatDate, projectRoleLabels, projectStatusLabels } from '@/utils/labels'
 
 const route = useRoute()
-const authStore = useAuthStore()
+const router = useRouter()
 const projectId = Number(route.params.projectId)
 const project = ref<Project | null>(null)
 const metrics = ref<ProjectMetrics | null>(null)
 const activities = ref<Activity[]>([])
 const isLoading = ref(true)
 const errorMessage = ref('')
-const canManage = computed(() => project.value?.gerenteId === authStore.user?.id || project.value?.papelAtual === 'GERENTE')
+const canManage = computed(() => project.value?.podeGerenciar === true)
+const showDeleteConfirmation = ref(false)
+const isDeleting = ref(false)
+
+async function confirmDeleteProject(): Promise<void> {
+    if (!canManage.value || isDeleting.value) return
+    isDeleting.value = true
+    try {
+        await deleteProject(projectId)
+        showDeleteConfirmation.value = false
+        toast.success('Projeto excluído')
+        await router.replace({ name: 'projects' })
+    } catch (error) {
+        toast.error(getErrorMessage(error, 'Não foi possível excluir o projeto.'))
+    } finally {
+        isDeleting.value = false
+    }
+}
 
 onMounted(async () => {
     try {
@@ -52,7 +71,12 @@ onMounted(async () => {
         </EmptyState>
         <template v-else>
             <PageHeader eyebrow="Projeto" :title="project.nome" :description="project.descricao || 'Projeto sem descrição.'">
-                <template v-if="canManage" #actions><router-link class="secondary-link" :to="{ name: 'project-edit', params: { projectId } }"><AppIcon name="pencil" :size="16" />Editar projeto</router-link></template>
+                <template v-if="canManage" #actions>
+                    <router-link class="secondary-link" :to="{ name: 'project-edit', params: { projectId } }">
+                        <AppIcon name="pencil" :size="16" />Editar projeto
+                    </router-link>
+                    <BaseButton variant="danger" @click="showDeleteConfirmation = true">Excluir projeto</BaseButton>
+                </template>
             </PageHeader>
             <ProjectTabs :project-id="projectId" />
 
@@ -62,7 +86,7 @@ onMounted(async () => {
                     <div><dt>Status</dt><dd><StatusBadge :value="project.status" :label="projectStatusLabels[project.status]" /></dd></div>
                     <div><dt>Período</dt><dd>{{ formatDate(project.dataInicio) }} — {{ formatDate(project.dataFim) }}</dd></div>
                     <div><dt>Gerente</dt><dd>{{ project.gerente?.nome ?? 'Não informado' }}</dd></div>
-                    <div><dt>Seu papel</dt><dd>{{ canManage ? 'Gerente' : 'Membro' }}</dd></div>
+                    <div><dt>Seu papel no projeto</dt><dd>{{ projectRoleLabels[project.papelAtual] }}</dd></div>
                 </dl>
             </BaseCard>
 
@@ -76,6 +100,16 @@ onMounted(async () => {
             <div class="insights-grid">
                 <ProjectBurndownChart :activities="activities" :start-date="project.dataInicio" :end-date="project.dataFim" />
             </div>
+            <ConfirmDialog
+                v-if="canManage"
+                v-model:open="showDeleteConfirmation"
+                title="Excluir este projeto?"
+                :description="`As atividades e os vínculos de equipe de ${project.nome} serão excluídos. As contas dos membros serão preservadas. Esta ação é permanente.`"
+                confirm-label="Excluir projeto"
+                :busy="isDeleting"
+                danger
+                @confirm="confirmDeleteProject"
+            />
         </template>
     </section>
 </template>

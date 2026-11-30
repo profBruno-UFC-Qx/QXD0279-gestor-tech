@@ -1,16 +1,9 @@
 import type { NextFunction, Request, Response } from 'express'
-import jwt from 'jsonwebtoken'
-
-import { env } from '../config/env'
-import { UserRole } from '../entities/User'
+import type { UserRole } from '../entities/User'
 import { AppError } from '../errors/AppError'
+import { getSession } from '../services/auth.service'
 
-interface JwtPayload {
-    sub?: string
-    role?: UserRole
-}
-
-export function authenticate(req: Request, _res: Response, next: NextFunction): void {
+export async function authenticate(req: Request, res: Response, next: NextFunction): Promise<void> {
     const authorization = req.header('authorization')
     const [scheme, token] = authorization?.split(' ') ?? []
 
@@ -20,17 +13,11 @@ export function authenticate(req: Request, _res: Response, next: NextFunction): 
     }
 
     try {
-        const payload = jwt.verify(token, env.jwtSecret) as JwtPayload
-        const userId = Number(payload.sub)
-
-        if (!Number.isInteger(userId) || !Object.values(UserRole).includes(payload.role as UserRole)) {
-            throw new Error('Invalid token payload')
-        }
-
-        req.auth = { userId, role: payload.role as UserRole }
+        req.auth = await getSession(token)
+        res.setHeader('Cache-Control', 'no-store')
         next()
-    } catch {
-        next(new AppError('Token inválido ou expirado.', 401))
+    } catch (error: unknown) {
+        next(error)
     }
 }
 

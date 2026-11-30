@@ -6,7 +6,7 @@ export const AUTH_UNAUTHORIZED_EVENT = 'gestor-tech:auth:unauthorized'
 
 const apiUrl = (import.meta.env.VITE_API_URL || DEFAULT_API_URL).replace(/\/+$/, '')
 const configuredTimeout = Number(import.meta.env.VITE_API_TIMEOUT_MS)
-const requestTimeout = Number.isFinite(configuredTimeout) && configuredTimeout > 0
+const requestTimeout = Number.isInteger(configuredTimeout) && configuredTimeout > 0 && configuredTimeout <= 2_147_483_647
     ? configuredTimeout
     : DEFAULT_TIMEOUT_MS
 
@@ -72,8 +72,8 @@ async function readResponseBody(response: Response): Promise<unknown> {
 }
 
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
-    const controller = new AbortController()
-    const timeoutId = window.setTimeout(() => controller.abort(), requestTimeout)
+    const timeoutSignal = AbortSignal.timeout(requestTimeout)
+    const signal = options.signal ? AbortSignal.any([timeoutSignal, options.signal]) : timeoutSignal
     const headers = new Headers(options.headers)
     const token = getAuthToken()
 
@@ -87,12 +87,12 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
         const response = await fetch(`${apiUrl}${path.startsWith('/') ? path : `/${path}`}`, {
             ...options,
             headers,
-            signal: controller.signal,
+            signal,
         })
         const body = await readResponseBody(response)
 
         if (!response.ok) {
-            if (response.status === 401) {
+            if (response.status === 401 && token && token === getAuthToken()) {
                 removeAuthSession()
                 window.dispatchEvent(new Event(AUTH_UNAUTHORIZED_EVENT))
             }
@@ -107,7 +107,8 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
         return body as T
     } catch (error: unknown) {
         if (error instanceof ApiError) throw error
-        if (error instanceof DOMException && error.name === 'AbortError') {
+        if (options.signal?.aborted) throw error
+        if (timeoutSignal.aborted) {
             throw new ApiError('A API demorou demais para responder. Tente novamente.', 0)
         }
 
@@ -116,7 +117,5 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
             0,
             error,
         )
-    } finally {
-        window.clearTimeout(timeoutId)
     }
 }

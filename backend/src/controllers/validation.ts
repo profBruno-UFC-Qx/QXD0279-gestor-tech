@@ -22,6 +22,19 @@ export const positiveIdSchema = z.coerce.number()
     .int('O identificador deve ser um número inteiro.')
     .positive('O identificador deve ser positivo.')
 
+const queryInteger = (max: number) => z.string()
+    .regex(/^\d+$/, 'Use um número inteiro positivo.')
+    .transform(Number)
+    .pipe(z.number().int().min(1).max(max))
+
+export const projectListSchema = z.object({
+    page: queryInteger(1_000_000).default(1),
+    limit: queryInteger(100).default(12),
+    status: z.enum(ProjectStatus).optional(),
+    search: z.string().trim().max(120).optional(),
+    role: z.enum(['GERENTE', 'MEMBRO', 'ADMIN']).optional(),
+}).strict()
+
 export const projectSchema = z.object({
     nome: z.string().trim().min(2, 'Informe o nome do projeto.').max(120),
     descricao: z.string().trim().max(4_000).default(''),

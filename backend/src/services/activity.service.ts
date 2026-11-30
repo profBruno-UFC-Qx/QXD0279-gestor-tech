@@ -4,7 +4,8 @@ import { Project, type ProjectStatus } from '../entities/Project'
 import { ProjectMember } from '../entities/ProjectMember'
 import { type UserRole } from '../entities/User'
 import { AppError } from '../errors/AppError'
-import { getAccessibleProject, requireProjectManager } from './project-access.service'
+import type { Actor } from '../types/auth'
+import { canManageProject, getAccessibleProject, requireProjectManager } from './project-access.service'
 
 export interface ActivityInput {
     titulo: string
@@ -92,9 +93,9 @@ async function findProjectActivity(projectId: number, activityId: number): Promi
 
 export async function listProjectActivities(
     projectId: number,
-    userId: number,
+    actor: Actor,
 ): Promise<ActivityResponse[]> {
-    await getAccessibleProject(projectId, userId)
+    await getAccessibleProject(projectId, actor)
     const activities = await AppDataSource.getRepository(Activity).find({
         where: { projetoId: projectId },
         relations: { responsavel: true },
@@ -115,9 +116,9 @@ export async function listMyActivities(userId: number): Promise<ActivityResponse
 export async function createActivity(
     projectId: number,
     input: ActivityInput,
-    userId: number,
+    actor: Actor,
 ): Promise<ActivityResponse> {
-    const project = await requireProjectManager(projectId, userId)
+    const project = await requireProjectManager(projectId, actor)
     await validateAssignee(project, input.responsavelId)
 
     const repository = AppDataSource.getRepository(Activity)
@@ -134,9 +135,9 @@ export async function updateActivity(
     projectId: number,
     activityId: number,
     input: ActivityInput,
-    userId: number,
+    actor: Actor,
 ): Promise<ActivityResponse> {
-    const project = await requireProjectManager(projectId, userId)
+    const project = await requireProjectManager(projectId, actor)
     const activity = await findProjectActivity(projectId, activityId)
     await validateAssignee(project, input.responsavelId)
 
@@ -148,26 +149,26 @@ export async function updateActivityStatus(
     projectId: number,
     activityId: number,
     status: ActivityStatus,
-    userId: number,
+    actor: Actor,
 ): Promise<ActivityResponse> {
-    const project = await getAccessibleProject(projectId, userId)
+    const project = await getAccessibleProject(projectId, actor)
     const activity = await findProjectActivity(projectId, activityId)
 
-    if (project.gerenteId !== userId && activity.responsavelId !== userId) {
-        throw new AppError('Apenas o gerente ou o responsável pode alterar o status desta atividade.', 403)
+    if (!canManageProject(project, actor) && activity.responsavelId !== actor.userId) {
+        throw new AppError('Apenas o administrador, o gerente ou o responsável pode alterar o status desta atividade.', 403)
     }
 
-    activity.status = status
-    await AppDataSource.getRepository(Activity).save(activity)
-    return toActivityResponse(activity)
+    const result = await AppDataSource.getRepository(Activity).update(activity.id, { status })
+    if (!result.affected) throw new AppError('Atividade não encontrada neste projeto.', 404)
+    return toActivityResponse(Object.assign(activity, { status }))
 }
 
 export async function deleteActivity(
     projectId: number,
     activityId: number,
-    userId: number,
+    actor: Actor,
 ): Promise<void> {
-    await requireProjectManager(projectId, userId)
+    await requireProjectManager(projectId, actor)
     const activity = await findProjectActivity(projectId, activityId)
     await AppDataSource.getRepository(Activity).remove(activity)
 }

@@ -8,7 +8,7 @@ import AppIcon from '@/components/ui/AppIcon.vue'
         <span class="code">404</span>
         <h1>Página não encontrada</h1>
         <p>O endereço informado não existe ou foi movido.</p>
-        <router-link :to="{ name: 'dashboard' }">Voltar ao dashboard <AppIcon name="arrow-right" :size="16" /></router-link>
+        <router-link :to="{ name: 'home' }">Voltar à página inicial <AppIcon name="arrow-right" :size="16" /></router-link>
     </main>
 </template>
 

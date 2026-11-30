@@ -18,13 +18,11 @@ import { listProjectActivities } from '@/services/activity'
 import { getErrorMessage } from '@/services/errors'
 import { addProjectMember, listProjectMembers, removeProjectMember } from '@/services/member'
 import { getProject } from '@/services/project'
-import { useAuthStore } from '@/stores/auth.store'
 import type { Activity } from '@/types/Activity'
 import type { Project } from '@/types/Project'
 import type { ProjectMember } from '@/types/ProjectMember'
 
 const route = useRoute()
-const authStore = useAuthStore()
 const projectId = Number(route.params.projectId)
 const project = ref<Project | null>(null)
 const members = ref<ProjectMember[]>([])
@@ -35,7 +33,7 @@ const isSaving = ref(false)
 const isRemoving = ref(false)
 const errorMessage = ref('')
 const memberToRemove = ref<ProjectMember | null>(null)
-const canManage = computed(() => project.value?.gerenteId === authStore.user?.id || project.value?.papelAtual === 'GERENTE')
+const canManage = computed(() => project.value?.podeGerenciar === true)
 const pendingByUser = computed(() => activities.value.reduce((counts, activity) => {
     if (activity.status !== 'CONCLUIDA' && activity.responsavelId) {
         counts.set(activity.responsavelId, (counts.get(activity.responsavelId) ?? 0) + 1)

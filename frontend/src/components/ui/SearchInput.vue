@@ -7,6 +7,7 @@ const props = withDefaults(defineProps<{
     placeholder?: string
     label?: string
     shortcut?: string
+    maxlength?: number
 }>(), {
     placeholder: 'Buscar',
     label: 'Buscar',
@@ -37,6 +38,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleShortcut))
             type="search"
             :value="modelValue"
             :placeholder="placeholder"
+            :maxlength="maxlength"
             @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
         />
         <kbd v-if="shortcut">{{ shortcut }}</kbd>

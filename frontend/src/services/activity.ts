@@ -13,7 +13,7 @@ export async function listMyActivities(): Promise<Activity[]> {
 
 export async function listKanbanData(): Promise<{ projects: Project[]; activities: Activity[] }> {
     const [projects, myActivities] = await Promise.all([listProjects(), listMyActivities()])
-    const managedProjects = projects.filter((project) => project.papelAtual === 'GERENTE')
+    const managedProjects = projects.filter((project) => project.podeGerenciar)
     const managedActivityGroups = await Promise.all(
         managedProjects.map(async (project) => ({
             project,

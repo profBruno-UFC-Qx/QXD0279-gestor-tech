@@ -37,6 +37,9 @@ const priorityFilter = ref<'TODAS' | ActivityPriority>('TODAS')
 const viewMode = ref<'list' | 'kanban'>('kanban')
 const draggedActivityId = ref<number | null>(null)
 const dragOverStatus = ref<ActivityStatus | null>(null)
+const managedProjectIds = computed(() => new Set(
+    projects.value.filter((project) => project.podeGerenciar).map((project) => project.id),
+))
 
 const kanbanColumns: Array<{ status: ActivityStatus; label: string }> = [
     { status: 'A_FAZER', label: 'A fazer' },
@@ -85,15 +88,13 @@ async function handleStatusChange(activity: Activity, status: ActivityStatus): P
     if (activity.status === status) return
     const previousStatus = activity.status
     activity.status = status
-    errorMessage.value = ''
     try {
         const updated = await updateActivityStatus(activity.projetoId, activity.id, status)
-        activities.value = activities.value.map((item) => item.id === updated.id ? updated : item)
+        activities.value = activities.value.map((item) => item.id === updated.id ? { ...item, ...updated } : item)
         toast.success('Status atualizado', { description: `${activity.titulo}: ${activityStatusLabels[status]}.` })
     } catch (error: unknown) {
         activity.status = previousStatus
-        errorMessage.value = getErrorMessage(error, 'Não foi possível atualizar o status.')
-        toast.error('Não foi possível atualizar o status')
+        toast.error(getErrorMessage(error, 'Não foi possível atualizar o status.'))
     }
 }
 
@@ -156,7 +157,29 @@ async function dropActivity(status: ActivityStatus): Promise<void> {
                             <td><span class="priority-badge" :class="`priority-badge--${activity.prioridade.toLowerCase()}`"><i />{{ priorityLabels[activity.prioridade] }}</span></td>
                             <td><span class="deadline" :class="{ overdue: isActivityOverdue(activity) }">{{ formatDate(activity.prazo) }}</span></td>
                             <td><label class="status-control" :class="`status-control--${activity.status.toLowerCase()}`"><span class="sr-only">Status de {{ activity.titulo }}</span><AppIcon :name="statusIcon(activity.status)" :size="15" /><select :value="activity.status" @change="handleStatusChange(activity, ($event.target as HTMLSelectElement).value as ActivityStatus)"><option v-for="(label, status) in activityStatusLabels" :key="status" :value="status">{{ label }}</option></select></label></td>
-                            <td><div class="row-actions"><button type="button" class="icon-action" :aria-label="`Editar ${activity.titulo}`" @click="openActivity(activity)"><AppIcon name="pencil" :size="16" /></button><DropdownMenuRoot><DropdownMenuTrigger class="icon-action" :aria-label="`Mais opções para ${activity.titulo}`"><AppIcon name="more-vertical" :size="17" /></DropdownMenuTrigger><DropdownMenuPortal><DropdownMenuContent class="task-menu" align="end" :side-offset="6"><DropdownMenuItem class="task-menu-item" @select="openActivity(activity)"><AppIcon name="arrow-right" :size="16" />Abrir no projeto</DropdownMenuItem><DropdownMenuSeparator class="task-menu-separator" /><DropdownMenuItem v-if="activity.status !== 'CONCLUIDA'" class="task-menu-item" @select="handleStatusChange(activity, 'CONCLUIDA')"><AppIcon name="check-circle" :size="16" />Marcar como concluída</DropdownMenuItem><DropdownMenuItem v-else class="task-menu-item" @select="handleStatusChange(activity, 'A_FAZER')"><AppIcon name="activities" :size="16" />Mover para A fazer</DropdownMenuItem></DropdownMenuContent></DropdownMenuPortal></DropdownMenuRoot></div></td>
+                            <td>
+                                <div class="row-actions">
+                                    <button
+                                        type="button"
+                                        class="icon-action"
+                                        :aria-label="`${managedProjectIds.has(activity.projetoId) ? 'Editar' : 'Abrir'} ${activity.titulo}`"
+                                        @click="openActivity(activity)"
+                                    >
+                                        <AppIcon :name="managedProjectIds.has(activity.projetoId) ? 'pencil' : 'arrow-right'" :size="16" />
+                                    </button>
+                                    <DropdownMenuRoot>
+                                        <DropdownMenuTrigger class="icon-action" :aria-label="`Mais opções para ${activity.titulo}`"><AppIcon name="more-vertical" :size="17" /></DropdownMenuTrigger>
+                                        <DropdownMenuPortal>
+                                            <DropdownMenuContent class="task-menu" align="end" :side-offset="6">
+                                                <DropdownMenuItem class="task-menu-item" @select="openActivity(activity)"><AppIcon name="arrow-right" :size="16" />Abrir no projeto</DropdownMenuItem>
+                                                <DropdownMenuSeparator class="task-menu-separator" />
+                                                <DropdownMenuItem v-if="activity.status !== 'CONCLUIDA'" class="task-menu-item" @select="handleStatusChange(activity, 'CONCLUIDA')"><AppIcon name="check-circle" :size="16" />Marcar como concluída</DropdownMenuItem>
+                                                <DropdownMenuItem v-else class="task-menu-item" @select="handleStatusChange(activity, 'A_FAZER')"><AppIcon name="activities" :size="16" />Mover para A fazer</DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenuPortal>
+                                    </DropdownMenuRoot>
+                                </div>
+                            </td>
                         </tr>
                     </tbody>
                 </template>

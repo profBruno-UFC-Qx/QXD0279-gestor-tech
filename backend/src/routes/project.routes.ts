@@ -13,6 +13,7 @@ projectRouter.get('/', projectController.list)
 projectRouter.post('/', projectController.create)
 projectRouter.get('/:id', projectController.get)
 projectRouter.put('/:id', projectController.update)
+projectRouter.delete('/:id', projectController.remove)
 
 projectRouter.get('/:id/members', memberController.list)
 projectRouter.post('/:id/members', memberController.create)

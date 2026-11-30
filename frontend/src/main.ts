@@ -19,13 +19,8 @@ app.use(router)
 
 window.addEventListener(AUTH_UNAUTHORIZED_EVENT, () => {
     const currentRoute = router.currentRoute.value
-    const isPublicRoute = currentRoute.name === 'login' || currentRoute.name === 'register'
-
-    if (currentRoute.name && !isPublicRoute) {
-        void router.replace({
-            name: 'login',
-            query: { redirect: currentRoute.fullPath },
-        })
+    if (currentRoute.meta.requiresAuth) {
+        void router.replace({ name: 'login' })
     }
 })
 

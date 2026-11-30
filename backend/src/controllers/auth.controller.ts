@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express'
+import { truncates } from 'bcryptjs'
 import { z } from 'zod'
 
 import * as authService from '../services/auth.service'
@@ -8,7 +9,10 @@ const emailSchema = z.string().trim().email('Informe um e-mail válido.').max(18
 const registerSchema = z.object({
     nome: z.string().trim().min(2, 'Informe seu nome.').max(120),
     email: emailSchema,
-    senha: z.string().min(6, 'Use pelo menos 6 caracteres.').max(72),
+    senha: z.string().min(6, 'Use pelo menos 6 caracteres.').refine(
+        (password) => !truncates(password),
+        'Use uma senha de até 72 bytes.',
+    ),
 }).strict()
 
 const loginSchema = z.object({
@@ -43,6 +47,11 @@ export async function me(req: Request, res: Response, next: NextFunction): Promi
     }
 }
 
-export function logout(_req: Request, res: Response): void {
+export async function logout(req: Request, res: Response): Promise<void> {
+    await authService.revokeSession(req.auth!)
     res.status(204).send()
+}
+
+export async function listUsers(_req: Request, res: Response): Promise<void> {
+    res.json(await authService.listUsers())
 }

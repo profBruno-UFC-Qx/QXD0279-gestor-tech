@@ -13,7 +13,7 @@ const features: Array<{ title: string; description: string; icon: IconName }> = 
 <template>
     <div class="auth-layout">
         <aside class="auth-aside" aria-label="Gestor Tech">
-            <router-link :to="{ name: 'login' }" class="brand"><img src="/Logo%20Gestor%20Tech%20com%20Foguete%20Branco.png" alt="Gestor Tech"></router-link>
+            <router-link :to="{ name: 'home' }" class="brand"><img src="/Logo%20Gestor%20Tech%20com%20Foguete%20Branco.png" alt="Gestor Tech"></router-link>
             <div class="aside-copy">
                 <span class="eyebrow">Workspace de projetos</span>
                 <h1>Clareza para planejar.<br>Foco para entregar.</h1>

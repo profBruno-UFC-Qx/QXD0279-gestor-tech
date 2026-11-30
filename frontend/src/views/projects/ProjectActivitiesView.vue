@@ -57,7 +57,7 @@ const draggedActivityId = ref<number | null>(null)
 const dragOverStatus = ref<ActivityStatus | null>(null)
 const statusFilter = ref<'TODOS' | ActivityStatus | 'ATRASADA'>('TODOS')
 const priorityFilter = ref<'TODAS' | ActivityPriority>('TODAS')
-const canManage = computed(() => project.value?.gerenteId === authStore.user?.id || project.value?.papelAtual === 'GERENTE')
+const canManage = computed(() => project.value?.podeGerenciar === true)
 const assignableMembers = computed(() => members.value.filter((member) => member.usuarioId !== project.value?.gerenteId))
 const form = reactive<ActivityPayload>({ titulo: '', descricao: '', prioridade: 'MEDIA', status: 'A_FAZER', prazo: '', responsavelId: null })
 const kanbanColumns: Array<{ status: ActivityStatus; label: string }> = [

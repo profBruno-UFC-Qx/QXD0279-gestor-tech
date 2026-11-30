@@ -1,12 +1,9 @@
-import type { UserRole } from '../entities/User'
+import type { AuthenticatedSession } from './auth'
 
 declare global {
     namespace Express {
         interface Request {
-            auth?: {
-                userId: number
-                role: UserRole
-            }
+            auth?: AuthenticatedSession
         }
     }
 }

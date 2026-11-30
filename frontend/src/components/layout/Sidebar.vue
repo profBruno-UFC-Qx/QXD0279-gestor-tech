@@ -3,16 +3,21 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 
 import AppIcon from '@/components/ui/AppIcon.vue'
+import { useAuthStore } from '@/stores/auth.store'
 import type { IconName } from '@/types/Ui'
 import UserMenu from './UserMenu.vue'
 
 const route = useRoute()
+const authStore = useAuthStore()
 
-const menuItems: Array<{ label: string; icon: IconName; name: string }> = [
+const mainItems: Array<{ label: string; icon: IconName; name: string }> = [
     { label: 'Dashboard', icon: 'dashboard', name: 'dashboard' },
     { label: 'Projetos', icon: 'projects', name: 'projects' },
     { label: 'Kanban', icon: 'activities', name: 'my-activities' },
 ]
+const menuItems = computed(() => authStore.user?.role === 'ADMIN'
+    ? [...mainItems, { label: 'Usuários', icon: 'team' as const, name: 'admin-users' }]
+    : mainItems)
 
 const currentName = computed(() => String(route.name ?? ''))
 
@@ -88,7 +93,7 @@ function isActive(name: string): boolean {
     .sidebar { position: fixed; top: auto; right: 0; bottom: 0; left: 0; z-index: 60; width: 100vw; max-width: 100vw; height: 68px; flex-direction: row; padding: 8px 10px max(8px, env(safe-area-inset-bottom)); border-top: 1px solid rgba(255, 255, 255, .08); border-right: 0; box-shadow: var(--shadow-mobile-nav); }
     .menu-item::before { top: auto; right: 24px; bottom: 0; left: 24px; width: auto; height: 3px; }
     .brand, .sidebar-footer { display: none; }
-    .menu { display: grid; width: 100%; grid-template-columns: repeat(3, 1fr); gap: var(--space-1); }
+    .menu { display: grid; width: 100%; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-1); }
     .menu-item { min-height: 50px; flex-direction: column; gap: 2px; padding: 5px 8px; font-size: 0.625rem; }
     .menu-item span { display: block; }
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import {
     DropdownMenuContent,
     DropdownMenuItem,
@@ -19,12 +20,21 @@ withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
 
 const authStore = useAuthStore()
 const router = useRouter()
+const isLoggingOut = ref(false)
 const displayName = computed(() => authStore.user?.nome ?? 'Usuário')
 const displayEmail = computed(() => authStore.user?.email ?? 'Sessão indisponível')
 
 async function handleLogout(): Promise<void> {
-    authStore.logout()
-    await router.push({ name: 'login' })
+    if (isLoggingOut.value) return
+    isLoggingOut.value = true
+    try {
+        await authStore.logout()
+    } catch {
+        toast.error('Sessão encerrada neste navegador. A API não confirmou o logout.')
+    } finally {
+        isLoggingOut.value = false
+        await router.replace({ name: 'home' })
+    }
 }
 </script>
 
@@ -45,7 +55,7 @@ async function handleLogout(): Promise<void> {
                     <span>{{ displayEmail }}</span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator class="dropdown-separator" />
-                <DropdownMenuItem class="dropdown-item dropdown-item--danger" @select="handleLogout">
+                <DropdownMenuItem class="dropdown-item dropdown-item--danger" :disabled="isLoggingOut" @select="handleLogout">
                     <AppIcon name="logout" :size="17" />
                     Encerrar sessão
                 </DropdownMenuItem>
