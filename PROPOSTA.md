@@ -44,7 +44,7 @@ Além disso, pretende reduzir a dependência de controles manuais e informaçõe
 
 ---
 
-## 👥 Papéis dos usuários
+## Papéis ou tipos de usuário da aplicação
 
 ### Usuário não autenticado
 
@@ -94,7 +94,7 @@ Pode:
 
 ---
 
-# 🚩 Principais funcionalidades
+# Principais funcionalidades da aplicação
 
 ## Funcionalidades públicas
 
@@ -258,7 +258,7 @@ Acompanhamento do Progresso
 
 ---
 
-# 🗃️ Entidades do Sistema
+# Entidades ou tabelas do sistema
 
 O sistema será composto inicialmente por quatro entidades principais:
 
